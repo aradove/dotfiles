@@ -12,6 +12,30 @@ alias l.='ls -d .* --color=auto'
 # https://stackoverflow.com/questions/9969414/always-include-first-line-in-grep
 grep1() { awk -v pattern="${1:?pattern is empty}" 'NR==1 || $0~pattern' "${2:-/dev/stdin}"; }
 
+docker_img_size() {
+  local img="$1"
+  local raw comp
+  raw=$(docker image inspect "$img" --format='{{.Size}}') || return 1
+  comp=$(docker save "$img" | gzip -c | wc -c)
+  awk -v i="$img" -v r="$raw" -v c="$comp" 'BEGIN {
+    printf "%s\n  Uncompressed: %.2f MB\n  Compressed:   %.2f MB\n", i, r/1048576, c/1048576
+  }'
+}
+
+repeat() {
+  local n=$1; shift
+  for ((i = 1; i <= n; i++)); do
+    "$@"
+  done
+}
+
+repeat_until_fail() {
+  local n=$1; shift
+  for ((i = 1; i <= n; i++)); do
+    "$@" || return
+  done
+}
+
 run_last() {
   if [[ -z "$1" || "$1" -le 0 ]]; then
     echo "Usage: run_last <number>"
