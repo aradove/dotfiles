@@ -1,4 +1,5 @@
 export HISTIGNORE="run_last*"
+HISTCONTROL=ignoreboth
 
 # install fzf with 
 # sudo apt install fzf
