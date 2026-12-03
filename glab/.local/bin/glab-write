@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# Run one glab command with the GitLab write token from an encrypted file.
+# Unlock once; gpg-agent caches the password for all sessions.
+#
+#   agent: glab-write mr create ...
+#            |
+#            v
+#   gpg via tmux server (outside Claude's sandbox)
+#     password cached:  silent decrypt
+#     else:             tmux popup asks password  <- you, or Ctrl-C to deny
+#            |  named pipe (memory only)
+#            v
+#   GITLAB_TOKEN=<token> glab mr create ...
+#
+# glab config keeps the read-only token as the default.
+#
+# Setup: see ~/dotfiles/README.md
+#
+# Lock now: gpgconf --reload gpg-agent
+#
+# Usage: glab-write <glab args...>
+set -euo pipefail
+
+readonly ENCRYPTED="$HOME/.config/glab-write.gpg"
+
+if [[ -z "${TMUX:-}" ]]; then
+    echo "glab-write: needs tmux" >&2
+    exit 1
+fi
+
+if [[ ! -f "$ENCRYPTED" ]]; then
+    echo "glab-write: missing $ENCRYPTED" >&2
+    exit 1
+fi
+
+fifo="$(mktemp -u -p "$XDG_RUNTIME_DIR" glab-write.XXXXXX)"
+mkfifo -m 600 "$fifo"
+trap 'rm -f "$fifo"' EXIT
+
+# Run a command in the tmux server and read its output from the pipe.
+# The command opens the pipe first: on failure or Ctrl-C it closes empty,
+# so the read gets EOF instead of hanging.
+#   $1: run-shell | display-popup
+via_tmux() {
+    local cmd="exec 3>'$fifo'; $2 >&3"
+
+    if [[ "$1" == run-shell ]]; then
+        tmux run-shell -b "$cmd 2>/dev/null || true"
+    else
+        tmux display-popup -E -w 70 -h 8 -T " glab-write: unlock " "$cmd" &
+    fi
+
+    cat "$fifo"
+}
+
+token="$(via_tmux run-shell "gpg --quiet --batch --pinentry-mode error --decrypt '$ENCRYPTED'")"
+
+if [[ -z "$token" ]]; then
+    token="$(via_tmux display-popup "gpg --quiet --pinentry-mode loopback --decrypt '$ENCRYPTED'")"
+fi
+
+if [[ -z "$token" ]]; then
+    echo "glab-write: denied" >&2
+    exit 1
+fi
+
+GITLAB_TOKEN="$token" exec glab "$@"
