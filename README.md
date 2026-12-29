@@ -10,6 +10,38 @@ cd dotfiles
 stow bash
 ```
 
+# LLM coding agents
+
+From the dotfiles checkout:
+
+```sh
+stow --no-folding -t "$HOME" llm
+```
+
+`--no-folding` keeps client directories in your home directory so generated
+state, logs, and credentials do not land in the checkout. If Stow reports a
+conflict with an existing file, move it aside before retrying. Keep local
+credentials and private overrides outside the checkout.
+
+Edit `llm/.config/llm/AGENTS.md` once to update all clients. The package
+links these default paths to that same file:
+
+| Client | Global instructions |
+| --- | --- |
+| [Claude Code](https://code.claude.com/docs/en/memory) | `~/.claude/CLAUDE.md`. Claude settings, keybindings, and status line stay in `.claude`. |
+| [OpenAI Codex](https://developers.openai.com/codex/guides/agents-md) | `~/.codex/AGENTS.md`. A local `AGENTS.override.md` takes precedence. |
+| [Mistral Vibe](https://docs.mistral.ai/vibe/code/cli/agents) | `~/.vibe/AGENTS.md`. |
+| [OpenCode](https://opencode.ai/docs/rules/) | `~/.config/opencode/AGENTS.md`. OpenCode can use [DeepSeek as a provider](https://api-docs.deepseek.com/quick_start/agent_integrations/opencode/). |
+
+`AGENTS.md` is a common instructions format, not a universal config directory.
+The client loads it, not the model. This setup does not configure providers or
+change instructions in the ChatGPT, Claude, Mistral, or DeepSeek websites.
+
+If you previously ran `stow claude`, run `stow -D -t "$HOME" claude` from the
+old checkout **before updating**, then install `llm`. If `~/.claude` is a symlink
+to the old package directory, check that directory for local state before
+unstowing and restore any files you need to a real `~/.claude` directory.
+
 # glab-write
 
 Run one `glab` command with a GitLab write token. The default glab token stays
@@ -80,7 +112,7 @@ glab-write api user          # no popup: cached
 ## Limits
 - While unlocked, the agent can run write commands without asking.
 - The agent runs as your user. While unlocked, it can decrypt the token itself.
-  `permissions.deny` in `claude/.claude/settings.json` only blocks Claude's Edit
+  `permissions.deny` in `llm/.claude/settings.json` only blocks Claude's Edit
   tool on the script.
 
 ## Troubleshooting
